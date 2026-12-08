@@ -7,6 +7,7 @@ import {
   submitLead,
   validateStep1,
   validateStep2,
+  whatsappLeadText,
   EMPTY_FORM,
   GENERIC_ERROR,
   type LeadForm,
@@ -119,6 +120,25 @@ describe('validação', () => {
     expect(maskPhone('6132224444')).toBe('(61) 3222-4444');
     expect(maskPhone('61')).toBe('(61');
     expect(maskPhone('abc')).toBe('');
+  });
+});
+
+describe('modo WhatsApp direto (sem Worker)', () => {
+  it('mensagem leva os dados preenchidos, sem campos vazios', () => {
+    expect(whatsappLeadText(filled)).toBe(
+      [
+        'Olá! Quero meu diagnóstico pelo site da BACKE.co.',
+        '',
+        'Nome: Maria Souza',
+        'WhatsApp: (61) 99224-0234',
+        'E-mail: Maria@Empresa.COM',
+        'Empresa: @empresa',
+        'Segmento: E-commerce',
+        'Faturamento: R$ 50.000 - R$ 150.000/mês',
+        'Interesse: Tráfego Pago',
+      ].join('\n'),
+    );
+    expect(whatsappLeadText({ ...EMPTY_FORM, nome: 'Jo', whatsapp: '61992240234' })).not.toMatch(/E-mail|Empresa/);
   });
 });
 

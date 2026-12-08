@@ -42,26 +42,30 @@ jobs:
         run: npm test
 
       - name: Check required site configuration
-        # Fail closed: sem estas variáveis o formulário publicado não conseguiria enviar leads.
+        # Fail closed: o site nunca vai ao ar sem um canal de contato que funcione.
+        # Sem VITE_API_URL o formulário entrega o pedido direto no WhatsApp (modo provisório);
+        # com VITE_API_URL o Worker exige Turnstile, então a sitekey passa a ser obrigatória.
         shell: bash
         env:
           VITE_API_URL: ${{ vars.VITE_API_URL }}
           VITE_TURNSTILE_SITE_KEY: ${{ vars.VITE_TURNSTILE_SITE_KEY }}
           VITE_PUBLIC_WHATSAPP_PHONE: ${{ vars.VITE_PUBLIC_WHATSAPP_PHONE }}
         run: |
-          missing=()
-          for name in VITE_API_URL VITE_TURNSTILE_SITE_KEY VITE_PUBLIC_WHATSAPP_PHONE; do
-            [[ -n "${!name}" ]] || missing+=("$name")
-          done
-          if (( ${#missing[@]} )); then
-            echo "::error title=Site configuration missing::Set repository variables: ${missing[*]}"
+          if [[ -z "$VITE_PUBLIC_WHATSAPP_PHONE" ]]; then
+            echo "::error title=Site configuration missing::Set the VITE_PUBLIC_WHATSAPP_PHONE repository variable (digits with country code, e.g. 5561999999999)."
+            exit 1
+          fi
+          if [[ -z "$VITE_API_URL" ]]; then
+            echo "::warning title=Lead Worker not configured::The form will hand leads off to WhatsApp until VITE_API_URL is set (see AGENTS.md, section 3)."
+          elif [[ -z "$VITE_TURNSTILE_SITE_KEY" ]]; then
+            echo "::error title=Site configuration missing::VITE_API_URL is set, so VITE_TURNSTILE_SITE_KEY is required too."
             exit 1
           fi
 
       - name: Build site
         env:
           SITE_URL: ${{ vars.PUBLIC_SITE_URL != '' && vars.PUBLIC_SITE_URL || 'https://backe.com.br' }}
-          BASE_PATH: ${{ vars.VITE_BASE_PATH != '' && vars.VITE_BASE_PATH || format('/{0}/', github.event.repository.name) }}
+          BASE_PATH: ${{ vars.VITE_BASE_PATH != '' && vars.VITE_BASE_PATH || '/' }}
           VITE_API_URL: ${{ vars.VITE_API_URL }}
           VITE_TURNSTILE_SITE_KEY: ${{ vars.VITE_TURNSTILE_SITE_KEY }}
           VITE_META_PIXEL_ID: ${{ vars.VITE_META_PIXEL_ID }}

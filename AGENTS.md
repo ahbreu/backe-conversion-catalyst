@@ -17,15 +17,35 @@ Este código foi entregue **pronto, testado e revisado em segurança**. O desenv
   Só continue com confirmação explícita do usuário.
 - Na dúvida, não altere. Pergunte ao usuário.
 
-## 2. Estado da entrega: a infraestrutura precisa ser recriada
+## 2. Estado da entrega: o site funciona em dois modos
 
-A conta Cloudflare do desenvolvedor original **foi desvinculada deste repositório**. Nenhum ID, URL ou credencial dela ficou no código. Com isso:
+A conta Cloudflare do desenvolvedor original **foi desvinculada deste repositório**. Nenhum ID, URL ou credencial dela ficou no código. Por isso o site funciona em dois modos, escolhidos só por configuração:
 
-- O Worker, o banco D1 e o Turnstile **não existem na conta de vocês**. O formulário **não funciona** até a seção 3 ser concluída.
-- **Não existe atalho.** Ou a infraestrutura é recriada seguindo a seção 3, ou o backend teria de ser escrito do zero (não recomendado: o código atual já resolve persistência, retentativas, segurança e LGPD).
-- Não tente "consertar" o formulário mudando o código. O código está certo: o que falta é configuração.
+- **Modo WhatsApp (provisório, é o padrão).** Vale enquanto a variável `VITE_API_URL` não existir. O site vai ao ar normalmente. Ao enviar, o formulário abre o WhatsApp da Backe com os dados do visitante já preenchidos. Não há banco, automação nem Turnstile. Só precisa de `VITE_PUBLIC_WHATSAPP_PHONE`.
+- **Modo completo.** Vale depois que a infraestrutura Cloudflare for criada na conta da BACKE (seção 3, etapa 2) e `VITE_API_URL` for configurada. Os leads passam a ser salvos no D1, com distribuição para vendedores, envio automático pela API da Meta e follow-up.
 
-## 3. Ativação na conta da BACKE (passo a passo)
+Para ligar o modo completo **não existe atalho**: ou a infraestrutura é recriada seguindo a etapa 2, ou o backend teria de ser escrito do zero. Não é recomendado: o código atual já resolve persistência, retentativas, segurança e LGPD.
+
+Não tente "consertar" o formulário mudando o código. O código está certo: o que falta é configuração.
+
+## 3. Ativação
+
+### Etapa 1: colocar o site no ar (modo WhatsApp, cerca de 10 minutos)
+
+1. Faça o merge do PR do fork na `main`.
+2. Em **Settings → Secrets and variables → Actions → Variables**, crie `VITE_PUBLIC_WHATSAPP_PHONE` com o número da Backe, só dígitos e com DDI (ex.: `5561999999999`). Opcional: `VITE_META_PIXEL_ID`.
+3. Em **Settings → Pages**:
+   - Em **Source**, escolha **GitHub Actions**.
+   - Em **Custom domain**, coloque `backe.com.br`. O domínio precisa ter sido removido antes do repositório antigo.
+   - Marque **Enforce HTTPS**.
+4. Em **Actions → Deploy GitHub Pages**, clique em **Run workflow**.
+5. **DNS:**
+   - Se `www.backe.com.br` for um CNAME apontando para outro usuário do GitHub (ex.: `ahbreu.github.io`), troque para `<usuario-do-repo>.github.io`.
+   - Os registros A do domínio raiz (IPs do GitHub Pages) não mudam.
+
+O workflow **Deploy Cloudflare Worker** fica vermelho até a etapa 2. Isso é esperado: ele falha de propósito quando não há Cloudflare configurada.
+
+### Etapa 2: modo completo (Cloudflare + Meta)
 
 Faça nesta ordem. Os detalhes estão em `worker/README.md` e `docs/production-cloudflare-worker.md`.
 
@@ -43,15 +63,13 @@ Faça nesta ordem. Os detalhes estão em `worker/README.md` e `docs/production-c
    - Para o webhook: `META_WEBHOOK_VERIFY_TOKEN` e `META_APP_SECRET`.
 4. **Banco e deploy**: `npx wrangler d1 migrations apply backe-leads --remote --config worker/wrangler.toml` e depois `npm run worker:deploy`. Cadastre vendedores no D1 conforme `worker/README.md` (telefones nunca vão para o repositório).
 5. **Confira `FRONTEND_URL`** em `worker/wrangler.toml`: precisa ter exatamente os domínios do site.
-6. **GitHub, no repositório, em Settings → Secrets and variables → Actions**:
+6. **GitHub, em Settings → Secrets and variables → Actions**:
    - Secrets:
      - `CLOUDFLARE_API_TOKEN`: token com escopo mínimo para Workers e D1.
      - `CLOUDFLARE_ACCOUNT_ID`
      - `ADMIN_HEALTH_TOKEN`: mesmo valor do Worker.
-   - Variáveis obrigatórias: `VITE_API_URL` (URL do Worker), `VITE_TURNSTILE_SITE_KEY` e `VITE_PUBLIC_WHATSAPP_PHONE`.
-   - Variáveis opcionais: veja a tabela do `README.md`, incluindo o Pixel (`VITE_META_PIXEL_ID`).
-7. **GitHub Pages**: em Settings → Pages, escolha a origem "GitHub Actions".
-8. **Validação**: `GET <worker>/health` deve responder 200. Envie um lead de teste e confirme `meta_sent` no D1.
+7. **Validação**: `GET <worker>/health` deve responder 200. Envie um lead de teste e confirme `meta_sent` no D1.
+8. **Só depois disso**, crie as variáveis `VITE_API_URL` (URL do Worker) e `VITE_TURNSTILE_SITE_KEY` e rode **Deploy GitHub Pages** de novo. O formulário passa sozinho para o modo completo.
 
 ## 4. Regras invioláveis
 

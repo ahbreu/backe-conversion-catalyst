@@ -2,9 +2,7 @@
 
 > **Usando IA (Claude, Cursor, Copilot, Codex etc.) neste projeto?** Peça para ela ler o [`AGENTS.md`](./AGENTS.md) antes de qualquer alteração. Esse é o manual obrigatório do projeto. Alterações fora dele não são suportadas pelo desenvolvedor original, e consertos depois delas serão cobrados.
 >
-> **Infraestrutura:** a conta Cloudflare do desenvolvedor original foi desvinculada. Antes de o formulário funcionar, é preciso recriar Worker, D1 e Turnstile na conta da BACKE. O passo a passo está na seção 3 do [`AGENTS.md`](./AGENTS.md).
-
-Landing page institucional da BACKE Creative, focada em conversão e captura confiável de leads.
+> **Colocar no ar:** siga a seção 3, etapa 1, do [`AGENTS.md`](./AGENTS.md). Basta fazer o merge, criar a variável `VITE_PUBLIC_WHATSAPP_PHONE`, ativar o Pages com o domínio e rodar o deploy. Sem Cloudflare configurada, o formulário entrega os pedidos direto no WhatsApp da Backe. A automação completa (Cloudflare + Meta) está na etapa 2.
 
 ## Stack
 
@@ -42,8 +40,8 @@ Variáveis do build (GitHub → Settings → Secrets and variables → Actions �
 
 | Variável | Obrigatória | Para quê |
 |---|---|---|
-| `VITE_API_URL` | sim | Endereço do Worker de leads (sem `/api/leads`). |
-| `VITE_TURNSTILE_SITE_KEY` | sim | Sitekey pública do Turnstile. |
+| `VITE_API_URL` | não | Endereço do Worker de leads (sem `/api/leads`). Vazia: o formulário abre o WhatsApp com os dados preenchidos. |
+| `VITE_TURNSTILE_SITE_KEY` | com `VITE_API_URL` | Sitekey pública do Turnstile. |
 | `VITE_PUBLIC_WHATSAPP_PHONE` | sim | WhatsApp da Backe, só dígitos com DDI (`5561…`). |
 | `VITE_PUBLIC_CONTACT_EMAIL` | não | E-mail exibido no rodapé e na Política de Privacidade (some do site se vazio). |
 | `VITE_PUBLIC_WHATSAPP_MESSAGE` | não | Mensagem inicial dos links de WhatsApp. |
@@ -52,7 +50,7 @@ Variáveis do build (GitHub → Settings → Secrets and variables → Actions �
 | `VITE_CLOUDFLARE_WEB_ANALYTICS_TOKEN` | não | Token público do Cloudflare Web Analytics. |
 | `VITE_BASE_PATH` / `PUBLIC_SITE_URL` | não | Caminho base (`/` em backe.com.br) e endereço canônico (padrão `https://backe.com.br`). |
 
-O deploy falha de propósito se uma variável obrigatória estiver vazia, para nunca publicar um formulário que não envia.
+O deploy falha de propósito se o WhatsApp estiver vazio, ou se `VITE_API_URL` existir sem a sitekey do Turnstile, para nunca publicar um formulário que não envia.
 
 Rotas do backend:
 

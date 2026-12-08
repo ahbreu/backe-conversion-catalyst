@@ -260,6 +260,31 @@ export async function submitLead(
   }
 }
 
+/**
+ * Sem Worker configurado (VITE_API_URL vazia), o formulário entrega o pedido direto no WhatsApp da Backe,
+ * com os dados já preenchidos. Assim o site pode ir ao ar antes da infraestrutura Cloudflare existir.
+ */
+export const DIRECT_WHATSAPP = !LEAD_ENDPOINT && Boolean(WHATSAPP_NUMBER);
+
+/** Mensagem pré-preenchida do modo WhatsApp direto. Só campos preenchidos entram. */
+export function whatsappLeadText(input: LeadForm): string {
+  const f = trimForm(input);
+  const fields: Array<[string, string]> = [
+    ['Nome', f.nome],
+    ['WhatsApp', f.whatsapp],
+    ['E-mail', f.email],
+    ['Empresa', f.empresa],
+    ['Segmento', f.nicho],
+    ['Faturamento', f.faturamento],
+    ['Interesse', f.interesse],
+  ];
+  return [
+    'Olá! Quero meu diagnóstico pelo site da BACKE.co.',
+    '',
+    ...fields.filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`),
+  ].join('\n');
+}
+
 export function whatsappLink(text: string): string {
   return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`;
 }

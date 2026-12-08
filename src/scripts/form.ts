@@ -1,4 +1,5 @@
 import {
+  DIRECT_WHATSAPP,
   EMPTY_FORM,
   hasErrors,
   maskPhone,
@@ -6,6 +7,8 @@ import {
   submitLead,
   validateStep1,
   validateStep2,
+  whatsappLeadText,
+  whatsappLink,
   type FieldErrors,
   type LeadForm,
 } from '../lib/lead';
@@ -141,7 +144,7 @@ function init(form: HTMLFormElement) {
     nextBtn.hidden = n === 3;
     submitBtn.hidden = n !== 3;
     setAlert(null);
-    if (n === 3) ensureTurnstile();
+    if (n === 3 && !DIRECT_WHATSAPP) ensureTurnstile();
     const first = steps[n - 1].querySelector<HTMLInputElement>('input:not([type=radio])');
     if (focus && dir === 1 && first) setTimeout(() => first.focus({ preventScroll: true }), 50);
   };
@@ -192,7 +195,7 @@ function init(form: HTMLFormElement) {
     if (!started) {
       started = true;
       track('form_start', { form: 'diagnostico' });
-      loadTurnstile().catch(() => {});
+      if (!DIRECT_WHATSAPP) loadTurnstile().catch(() => {});
     }
     saveDraft();
     const name = t.name as keyof LeadForm;
@@ -243,6 +246,23 @@ function init(form: HTMLFormElement) {
       return;
     }
 
+    if (DIRECT_WHATSAPP) {
+      // Sem Worker: abre o WhatsApp da Backe com os dados preenchidos (gesto do usuário, sem await antes).
+      const url = whatsappLink(whatsappLeadText(data));
+      const win = window.open(url, '_blank');
+      if (win) win.opener = null;
+      else location.href = url;
+      track('form_whatsapp_handoff', { form: 'diagnostico' });
+      const eyebrow = success.querySelector('.eyebrow');
+      const p = success.querySelector('.success__p');
+      if (eyebrow) eyebrow.textContent = 'Quase lá';
+      if (p)
+        p.textContent =
+          'Abrimos o WhatsApp da Backe com os seus dados preenchidos. É só tocar em enviar para falar com um especialista.';
+      showSuccess(data);
+      return;
+    }
+
     sending = true;
     submitBtn.classList.add('is-loading');
     submitBtn.disabled = true;
@@ -267,17 +287,7 @@ function init(form: HTMLFormElement) {
 
     if (result.ok) {
       trackLead();
-      try {
-        sessionStorage.removeItem(DRAFT_KEY);
-      } catch {
-        /* ignore */
-      }
-      const first = data.nome.trim().split(/\s+/)[0];
-      success.querySelector('[data-success-name]')!.textContent = first ? `, ${first}` : '';
-      stateEl.hidden = true;
-      success.hidden = false;
-      success.focus();
-      card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      showSuccess(data);
       return;
     }
 
@@ -288,6 +298,20 @@ function init(form: HTMLFormElement) {
     if (OFFICIAL_HOST) setAlert(result.message, result.retryable);
     else setAlert(PREVIEW_MSG);
   });
+
+  function showSuccess(data: LeadForm) {
+    try {
+      sessionStorage.removeItem(DRAFT_KEY);
+    } catch {
+      /* ignore */
+    }
+    const first = data.nome.trim().split(/\s+/)[0];
+    success.querySelector('[data-success-name]')!.textContent = first ? `, ${first}` : '';
+    stateEl.hidden = true;
+    success.hidden = false;
+    success.focus();
+    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
 
   retryBtn.addEventListener('click', () => {
     setAlert(null);
