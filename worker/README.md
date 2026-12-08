@@ -17,7 +17,7 @@ npx wrangler login
 npx wrangler d1 create backe-leads --config worker/wrangler.toml
 ```
 
-O `database_id` público retornado já fica versionado em `worker/wrangler.toml`; ele não é uma credencial. Depois:
+Copie o `database_id` retornado para `worker/wrangler.toml`, no lugar de `PREENCHER_COM_ID_DO_D1`, e faça commit. Ele não é uma credencial. Enquanto o marcador estiver lá, o deploy pelo GitHub falha de propósito. Depois:
 
 ```bash
 npx wrangler d1 migrations apply backe-leads --remote --config worker/wrangler.toml

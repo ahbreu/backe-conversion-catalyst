@@ -9,7 +9,7 @@
 const env = import.meta.env;
 const text = (v: unknown) => String(v ?? '').trim();
 
-/** Endereço do Worker de leads (sem barra no final), ex.: https://backe-lead-proxy.backeco.workers.dev */
+/** Endereço do Worker de leads (sem barra no final), ex.: https://backe-lead-proxy.<subdominio-da-conta>.workers.dev */
 export const API_URL = text(env.VITE_API_URL).replace(/\/+$/, '');
 export const LEAD_ENDPOINT = API_URL ? `${API_URL}/api/leads` : '';
 /** Origem do Worker, liberada no connect-src da CSP. */

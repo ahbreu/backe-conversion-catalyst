@@ -30,6 +30,10 @@ jobs:
             echo "::error title=Cloudflare deploy blocked::Set scoped CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID repository secrets."
             exit 1
           fi
+          if grep -q 'PREENCHER_COM_ID_DO_D1' worker/wrangler.toml; then
+            echo "::error title=Cloudflare deploy blocked::Create the D1 database in this Cloudflare account and put its database_id in worker/wrangler.toml (see worker/README.md)."
+            exit 1
+          fi
 
       - name: Apply D1 migrations
         uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3

@@ -28,7 +28,9 @@ crons = ["*/5 * * * *"]
 [[d1_databases]]
 binding = "LEADS_DB"
 database_name = "backe-leads"
-database_id = "1afdc13d-f885-48a1-8fb4-12ab59b6e61e"
+# Preencha com o ID retornado por `npx wrangler d1 create backe-leads` na conta Cloudflare da BACKE.
+# O deploy (.github/workflows/deploy-worker.yml) falha de propósito enquanto este marcador estiver aqui.
+database_id = "PREENCHER_COM_ID_DO_D1"
 migrations_dir = "migrations"
 
 [[workflows]]

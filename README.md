@@ -1,5 +1,9 @@
 # BACKE Creative
 
+> **Usando IA (Claude, Cursor, Copilot, Codex etc.) neste projeto?** Peça para ela ler o [`AGENTS.md`](./AGENTS.md) antes de qualquer alteração. Esse é o manual obrigatório do projeto. Alterações fora dele não são suportadas pelo desenvolvedor original, e consertos depois delas serão cobrados.
+>
+> **Infraestrutura:** a conta Cloudflare do desenvolvedor original foi desvinculada. Antes de o formulário funcionar, é preciso recriar Worker, D1 e Turnstile na conta da BACKE. O passo a passo está na seção 3 do [`AGENTS.md`](./AGENTS.md).
+
 Landing page institucional da BACKE Creative, focada em conversão e captura confiável de leads.
 
 ## Stack

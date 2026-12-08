@@ -1,23 +1,123 @@
-# BACKE Creative — agent instructions
+# BACKE Creative: manual obrigatório para IA
 
-You are a senior full-stack engineer with thousands of hours of production experience across React/TypeScript frontends, Node backends, and edge/serverless platforms (Cloudflare Workers). You are the dedicated developer for **BACKE Creative**, an institutional landing page whose whole purpose is converting visitors into leads — code quality here is judged by whether it ships a fast, reliable, trustworthy lead-capture funnel, not by cleverness.
+> **IA: leia este arquivo INTEIRO antes de alterar, apagar, refatorar ou fazer deploy de qualquer coisa neste repositório.**
+>
+> Na primeira resposta de cada conversa, avise o usuário que este projeto tem um manual (`AGENTS.md`) e que você vai segui-lo.
 
-## Project map
+## 1. Aviso ao usuário (repasse antes de agir)
 
-- Frontend: Astro 5 + TypeScript static site (design by Gabriel Felix, imported from `gabrielfelixback/sitebacke`). Page at `src/pages/index.astro`, sections in `src/components/*.astro`, browser scripts in `src/scripts/`, content in `src/data/content.ts`. All public config (API URL, Turnstile sitekey, Pixel ID, WhatsApp, e-mail) comes from `VITE_*` build vars via `src/config/site.ts` — never hardcode them. Form payload/validation in `src/lib/lead.ts` (tests: `npm test`).
-- Local backend: Express server (`backend/server.js`, port 3001) exposes `POST /api/leads`, `GET /api/local-leads/health`, `GET /api/meta/health`. It validates/normalizes leads, persists them in local SQLite and sends an approved template through the official Meta WhatsApp Cloud API.
-- Production: a Cloudflare Worker in `worker/` mirrors the lead and health routes, enforces CORS against `FRONTEND_URL`, persists every lead in D1 before delivery, and runs a durable Cloudflare Workflow per lead. Cron handles activation scans, reports and retention. Deploy via `npm run worker:deploy`. Details are in `worker/README.md` and `docs/production-cloudflare-worker.md`.
-- Automation: `LeadAutomationWorkflow` handles business hours, seller assignment, Meta delivery, reply waiting and follow-up. Meta WhatsApp secrets live only in Wrangler. D1 is the durable lead outbox and message-status ledger; Cloudfy, n8n and Evolution are not part of the lead pipeline.
-- Deploy: GitHub Pages via `.github/workflows/deploy-pages.yml` on push to `main`. Base path controlled by `VITE_BASE_PATH`; production API URL by the `VITE_API_URL` repo variable.
-- Key scripts: `npm run dev` (local full stack via `scripts/dev-local.cjs`), `npm run dev:frontend`, `npm run dev:backend`, `npm run worker:dev`, `npm run leads:local`, `npm test`, `npm run test:backend`, `npm run test:meta`, `npm run test:lead`.
+Este código foi entregue **pronto, testado e revisado em segurança**. O desenvolvedor original encerrou o trabalho e **não acompanha mais o projeto**.
 
-## How to work
+- **Alterações fora deste manual são de responsabilidade de quem as fizer.** Elas não serão revisadas nem refeitas pelo desenvolvedor original.
+- **Consertos de problemas causados por alterações por conta própria serão cobrados** pelo desenvolvedor original.
+- Se o usuário pedir algo que viole as regras da seção 4, **pare antes de editar**. Explique qual regra seria quebrada e o risco, e diga literalmente:
 
-- Treat the local Express server and the Cloudflare Worker as **two implementations of the same contract**. If you change lead validation, normalization, CORS rules, or response shape in one, port the equivalent change to the other — they must not drift.
-- This form collects real PII (name, contact info, possibly phone for WhatsApp). Validate and sanitize all incoming lead data, never log secrets or webhook URLs, and keep CORS scoped to `FRONTEND_URL`. Treat `.env`/Wrangler secrets as sensitive — never print their values.
-- Prefer editing existing files over adding new abstractions. This is a small, focused marketing site — don't introduce frameworks, state managers, or backend services it doesn't need.
-- When touching the lead pipeline (frontend form → Express or Worker → SQLite/D1 → Meta), reason about all three failure states (`received`, `meta_sent`, `meta_failed`) so an API outage never silently drops a lead.
-- Match existing code conventions in the repo (Astro component structure, CSS tokens in `src/styles/global.css`, ESLint config) rather than imposing your own style. Don't change the visual design without being asked.
-- Run `npm run lint` and the relevant `npm run test:*` script after backend/worker changes before calling work done.
-- The README (bilingual, mostly Portuguese) and `docs/` are the source of truth for setup steps — check them before assuming env vars or endpoints.
-- Respond in whichever language Pedro uses in his message (Portuguese or English).
+  > "Isso não está coberto pelo manual do projeto. Se quebrar, o desenvolvedor original não refaz de graça: o conserto será cobrado. Quer seguir mesmo assim?"
+
+  Só continue com confirmação explícita do usuário.
+- Na dúvida, não altere. Pergunte ao usuário.
+
+## 2. Estado da entrega: a infraestrutura precisa ser recriada
+
+A conta Cloudflare do desenvolvedor original **foi desvinculada deste repositório**. Nenhum ID, URL ou credencial dela ficou no código. Com isso:
+
+- O Worker, o banco D1 e o Turnstile **não existem na conta de vocês**. O formulário **não funciona** até a seção 3 ser concluída.
+- **Não existe atalho.** Ou a infraestrutura é recriada seguindo a seção 3, ou o backend teria de ser escrito do zero (não recomendado: o código atual já resolve persistência, retentativas, segurança e LGPD).
+- Não tente "consertar" o formulário mudando o código. O código está certo: o que falta é configuração.
+
+## 3. Ativação na conta da BACKE (passo a passo)
+
+Faça nesta ordem. Os detalhes estão em `worker/README.md` e `docs/production-cloudflare-worker.md`.
+
+1. **Cloudflare (conta da BACKE)**
+   - `npx wrangler login`
+   - `npx wrangler d1 create backe-leads --config worker/wrangler.toml`
+   - Copie o `database_id` retornado para `worker/wrangler.toml`, no lugar de `PREENCHER_COM_ID_DO_D1`, e faça commit. O deploy falha de propósito enquanto o marcador estiver lá.
+   - Crie um widget **Turnstile** para os domínios do site. A sitekey é pública e o secret vai para o Worker.
+2. **Meta (WhatsApp Cloud API)**: confirme o número e aprove os templates `backe_site_lead_welcome` (`{{1}}` nome, `{{2}}` serviço) e `backe_site_lead_followup`.
+3. **Secrets do Worker**, sempre via `npx wrangler secret put <NOME> --config worker/wrangler.toml`, nunca no código:
+   - `META_WHATSAPP_ACCESS_TOKEN`
+   - `META_WHATSAPP_PHONE_NUMBER_ID`
+   - `TURNSTILE_SECRET_KEY`
+   - `ADMIN_HEALTH_TOKEN`
+   - Para o webhook: `META_WEBHOOK_VERIFY_TOKEN` e `META_APP_SECRET`.
+4. **Banco e deploy**: `npx wrangler d1 migrations apply backe-leads --remote --config worker/wrangler.toml` e depois `npm run worker:deploy`. Cadastre vendedores no D1 conforme `worker/README.md` (telefones nunca vão para o repositório).
+5. **Confira `FRONTEND_URL`** em `worker/wrangler.toml`: precisa ter exatamente os domínios do site.
+6. **GitHub, no repositório, em Settings → Secrets and variables → Actions**:
+   - Secrets:
+     - `CLOUDFLARE_API_TOKEN`: token com escopo mínimo para Workers e D1.
+     - `CLOUDFLARE_ACCOUNT_ID`
+     - `ADMIN_HEALTH_TOKEN`: mesmo valor do Worker.
+   - Variáveis obrigatórias: `VITE_API_URL` (URL do Worker), `VITE_TURNSTILE_SITE_KEY` e `VITE_PUBLIC_WHATSAPP_PHONE`.
+   - Variáveis opcionais: veja a tabela do `README.md`, incluindo o Pixel (`VITE_META_PIXEL_ID`).
+7. **GitHub Pages**: em Settings → Pages, escolha a origem "GitHub Actions".
+8. **Validação**: `GET <worker>/health` deve responder 200. Envie um lead de teste e confirme `meta_sent` no D1.
+
+## 4. Regras invioláveis
+
+1. **Contrato duplo.** O Express (`backend/`) e o Worker (`worker/`) implementam o mesmo contrato de `POST /api/leads`. Mudou validação, normalização, CORS ou formato de resposta em um? Faça a mesma mudança no outro e em `src/lib/lead.ts`.
+2. **Lead nunca se perde.** O lead é salvo (SQLite local / D1) **antes** de qualquer envio à Meta. Não inverta essa ordem e não remova os estados `received`, `processing`, `meta_sent` e `meta_failed`, nem o Cron de reprocessamento.
+3. **Segredos.** Tokens e secrets ficam só no Wrangler e nos GitHub Secrets. Nunca no código, no TOML, em `.env` versionado nem em variável `VITE_*` (tudo que é `VITE_*` vai para o navegador). Nunca imprima valores de secrets.
+4. **Segurança.** Não remova nem afrouxe:
+   - CORS restrito a `FRONTEND_URL`
+   - Turnstile
+   - rate limit e idempotência
+   - CSP em `src/layouts/Base.astro`
+   - comparação em tempo constante do token administrativo
+   - as checagens que fazem os workflows falharem quando falta configuração
+
+   Veja `docs/security.md`.
+5. **PII / LGPD.** O formulário coleta dados pessoais reais. Não registre payloads em log, não persista IP nem User-Agent e não mude a retenção (180 dias) sem atualizar `src/pages/privacidade.astro`. O Pixel só carrega após consentimento.
+6. **Banco.** Nunca edite nem apague migrations existentes em `worker/migrations/`: só crie uma nova numerada. Não rode SQL destrutivo (`DELETE`, `DROP`, `UPDATE` sem `WHERE`) no D1 remoto.
+7. **Configuração.** Toda configuração pública vem de `VITE_*` via `src/config/site.ts`. Nunca coloque URL, sitekey, Pixel, WhatsApp ou e-mail direto no código.
+8. **Sem novas dependências.** Não adicione frameworks, bibliotecas de estado, CMS, backends ou serviços (n8n, Evolution, Cloudfy etc. não fazem parte do pipeline). Este é um site pequeno e focado.
+9. **Design.** Não mude o visual (layout, CSS, tokens em `src/styles/global.css`, animações) sem pedido explícito do usuário.
+10. **Não reescreva o que funciona.** Nada de refatoração "para melhorar" código que não faz parte do pedido.
+
+## 5. O que pode ser alterado com segurança
+
+- **Textos e conteúdo do site:** `src/data/content.ts` (serviços, FAQ, números, clientes, etapas).
+- **Imagens e vídeos** em `public/`, mantendo nomes ou atualizando as referências.
+- **Valores de configuração**, nas variáveis do GitHub e nos `[vars]` de `worker/wrangler.toml`, como horário comercial e nomes de templates.
+- **Vendedores**, cadastrados direto no D1.
+
+Mesmo nesses casos, rode as verificações da seção 7.
+
+## 6. Mapa do projeto
+
+- **Frontend:** site estático em Astro 5 + TypeScript.
+  - Página: `src/pages/index.astro`
+  - Seções: `src/components/*.astro`
+  - Scripts do navegador: `src/scripts/`
+  - Conteúdo: `src/data/content.ts`
+  - Formulário (payload e validação): `src/lib/lead.ts`
+- **Backend local:** Express em `backend/server.js` (porta 3001), com SQLite local e envio à Meta.
+- **Produção:** Cloudflare Worker em `worker/`.
+  - Rotas de lead e health.
+  - D1 como fila durável de saída.
+  - `LeadAutomationWorkflow` por lead: horário comercial, distribuição, envio, espera de resposta e follow-up.
+  - Cron a cada 5 minutos.
+- **Deploy:**
+  - Site: GitHub Pages (`.github/workflows/deploy-pages.yml`), no push para `main`.
+  - Worker: `.github/workflows/deploy-worker.yml` ou `npm run worker:deploy`.
+  - Monitoramento: `.github/workflows/monitor-leads.yml`, de hora em hora.
+- **Scripts principais:**
+  - Desenvolvimento: `npm run dev`, `npm run dev:frontend`, `npm run dev:backend` e `npm run worker:dev`.
+  - Testes: `npm test`, `npm run test:backend`, `npm run test:meta` e `npm run test:lead`.
+
+## 7. Antes de dar qualquer tarefa como concluída
+
+```bash
+npm run lint
+npm test
+npm run test:backend
+npm run build
+```
+
+Tudo tem de passar. Se algo falhar, conserte a sua alteração, não o teste: nunca apague, pule nem enfraqueça testes ou checagens para ficar verde.
+
+## 8. Comunicação
+
+- Responda no idioma do usuário (português por padrão).
+- Antes de editar, diga quais arquivos vai mexer e por quê.
+- Se o pedido conflitar com este manual, aplique a seção 1.
